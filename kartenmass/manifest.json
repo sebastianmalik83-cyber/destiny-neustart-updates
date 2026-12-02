@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "channel": "test",
+  "min_base_version": 1,
+  "content_version": 1,
+  "package_url": "https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/test-v1.pck",
+  "sha256": "5dd291d556e8994d67a1912f8e6cb14bcd9d3e1d0d2138302ec603e88cbc3f4d",
+  "size_bytes": 396
+}
