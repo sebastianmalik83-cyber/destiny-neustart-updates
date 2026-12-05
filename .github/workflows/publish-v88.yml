@@ -1,0 +1,45 @@
+name: Publish exact verified V88 package
+on:
+  push:
+    branches:
+      - staging/update9-v88-transfer-20261205
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and publish the approved binary only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find transfer-v88 -maxdepth 1 -type f -name 'part-*' | wc -l)" -eq 18
+          cat transfer-v88/part-* > "$RUNNER_TEMP/kartenmass-v9.pck"
+          test "$(wc -c < "$RUNNER_TEMP/kartenmass-v9.pck")" -eq 10433040
+          echo "c1a8ef4b72f6d9690a23599ad6fa7816224138b55e42d11ae92861fa78673daf  $RUNNER_TEMP/kartenmass-v9.pck" | sha256sum -c -
+          test "$(git hash-object "$RUNNER_TEMP/kartenmass-v9.pck")" = 300db9d943582b86412f5bf1136a52af240daec4
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = ce23f27e86dddf179349726c7ffd2690f8b2a63e
+          git switch --detach origin/main
+          test ! -e kartenmass/kartenmass-v9.pck
+          cp "$RUNNER_TEMP/kartenmass-v9.pck" kartenmass/kartenmass-v9.pck
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("kartenmass/manifest.json")
+          m = json.loads(p.read_text())
+          assert m["content_version"] == 8
+          m.update(content_version=9, package_url="https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v9.pck", sha256="c1a8ef4b72f6d9690a23599ad6fa7816224138b55e42d11ae92861fa78673daf", size_bytes=10433040)
+          p.write_text(json.dumps(m, indent=2) + "\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kartenmass/kartenmass-v9.pck kartenmass/manifest.json
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "kartenmass/kartenmass-v9.pck kartenmass/manifest.json "
+          git commit -m "Publish approved and verified Update 9 (V88)"
+          git push origin HEAD:refs/heads/main
+          git rev-parse HEAD
+          git hash-object kartenmass/kartenmass-v9.pck
