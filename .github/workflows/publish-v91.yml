@@ -1,0 +1,45 @@
+name: Publish exact verified V91 package
+on:
+  push:
+    branches:
+      - staging/update11-v91-transfer-20261205
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and publish approved binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find transfer-v91 -maxdepth 1 -type f -name 'part-*' | wc -l)" -eq 15
+          cat transfer-v91/part-* > "$RUNNER_TEMP/kartenmass-v11.pck"
+          test "$(wc -c < "$RUNNER_TEMP/kartenmass-v11.pck")" -eq 8534808
+          echo "c4e383496be7e22c2ff614a2a8367e3e67d6f3a3bf5f5313145b114ab18d57da  $RUNNER_TEMP/kartenmass-v11.pck" | sha256sum -c -
+          test "$(git hash-object "$RUNNER_TEMP/kartenmass-v11.pck")" = c1dbe1547a00b2b2943b004e159e0d3977c57708
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = b0e502602d7ab50e86ff7fd4b7424e91e8c5d8df
+          git switch --detach origin/main
+          test ! -e kartenmass/kartenmass-v11.pck
+          cp "$RUNNER_TEMP/kartenmass-v11.pck" kartenmass/kartenmass-v11.pck
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("kartenmass/manifest.json")
+          m = json.loads(p.read_text())
+          assert m["content_version"] == 10
+          m.update(content_version=11, package_url="https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v11.pck", sha256="c4e383496be7e22c2ff614a2a8367e3e67d6f3a3bf5f5313145b114ab18d57da", size_bytes=8534808)
+          p.write_text(json.dumps(m, indent=2) + "\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kartenmass/kartenmass-v11.pck kartenmass/manifest.json
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "kartenmass/kartenmass-v11.pck kartenmass/manifest.json "
+          git commit -m "Publish approved and verified Update 11 (V91)"
+          git push origin HEAD:refs/heads/main
+          git rev-parse HEAD
+          git hash-object kartenmass/kartenmass-v11.pck
