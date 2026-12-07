@@ -1,0 +1,46 @@
+name: Publish exact verified V95 package
+on:
+  push:
+    branches:
+      - staging/update15-v95-transfer-20261207
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and publish approved binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find transfer-v95 -maxdepth 1 -type f -name 'part-*' | wc -l)" -eq 26
+          cat transfer-v95/part-* > "$RUNNER_TEMP/kartenmass-v15.pck"
+          test "$(wc -c < "$RUNNER_TEMP/kartenmass-v15.pck")" -eq 15163576
+          echo "766789f0ac7c00f6d07d27d46fc3cfefe0538bd93af91c4b8b52d185d35535f9  $RUNNER_TEMP/kartenmass-v15.pck" | sha256sum -c -
+          test "$(git hash-object "$RUNNER_TEMP/kartenmass-v15.pck")" = a1c2aa3d4afb1059e2541a8114a3f5f3a1d2856e
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = fbdf2d3e0d0ebe72213136f32fff7173118396df
+          git switch --detach origin/main
+          test ! -e kartenmass/kartenmass-v15.pck
+          cp "$RUNNER_TEMP/kartenmass-v15.pck" kartenmass/kartenmass-v15.pck
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("kartenmass/manifest.json")
+          m = json.loads(p.read_text())
+          assert m["content_version"] == 14
+          assert m["sha256"] == "164fdcc6051b70bc28315f2c3192f33549d2c2140bf4e127af1b884ab9bc2fd9"
+          m.update(content_version=15, package_url="https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v15.pck", sha256="766789f0ac7c00f6d07d27d46fc3cfefe0538bd93af91c4b8b52d185d35535f9", size_bytes=15163576)
+          p.write_text(json.dumps(m, indent=2) + "\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kartenmass/kartenmass-v15.pck kartenmass/manifest.json
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "kartenmass/kartenmass-v15.pck kartenmass/manifest.json "
+          git commit -m "Publish approved and verified Update 15 (V95)"
+          git push origin HEAD:refs/heads/main
+          git rev-parse HEAD
+          git hash-object kartenmass/kartenmass-v15.pck
