@@ -2,8 +2,8 @@
   "schema": 1,
   "channel": "test",
   "min_base_version": 1,
-  "content_version": 16,
-  "package_url": "https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v16.pck",
-  "sha256": "b4503823fe294a2b4b07c4a54c294cf94b241038fdca0b5b18d2ca4569f4f1ab",
-  "size_bytes": 16020444
+  "content_version": 17,
+  "package_url": "https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v17.pck",
+  "sha256": "4fc41baa97d4159d095daae33d728a4d8c5cccd295ebf1f67fa71d812b49857d",
+  "size_bytes": 16027264
 }
