@@ -1,0 +1,47 @@
+name: Publish exact verified V101 package
+on:
+  push:
+    branches:
+      - staging/update21-v101-transfer-20261208
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and publish approved binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(find transfer-v101 -maxdepth 1 -type f -name 'part-*' | wc -l)" -eq 63
+          cat transfer-v101/part-* > "$RUNNER_TEMP/kartenmass-v21.pck"
+          test "$(wc -c < "$RUNNER_TEMP/kartenmass-v21.pck")" -eq 37490576
+          echo "14bd277ef837db71cf0605a2c934f982798bd854438158267ac7c74458f5dc00  $RUNNER_TEMP/kartenmass-v21.pck" | sha256sum -c -
+          test "$(git hash-object "$RUNNER_TEMP/kartenmass-v21.pck")" = a090eba447b211827a4f21797d4b6478039c1bea
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = 87896680fc3d7dc11665b78826c144786a803ab0
+          git switch --detach origin/main
+          test "$(git hash-object kartenmass/kartenmass-v20.pck)" = 93d16a7237b223209ad140a538465ae8512ea436
+          test ! -e kartenmass/kartenmass-v21.pck
+          cp "$RUNNER_TEMP/kartenmass-v21.pck" kartenmass/kartenmass-v21.pck
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("kartenmass/manifest.json")
+          m = json.loads(p.read_text())
+          assert m["content_version"] == 20
+          assert m["sha256"] == "8e013f9f3e61ea6096262aebf1fe474200ee5cb9729e205700298a37768769de"
+          m.update(content_version=21, package_url="https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/main/kartenmass/kartenmass-v21.pck", sha256="14bd277ef837db71cf0605a2c934f982798bd854438158267ac7c74458f5dc00", size_bytes=37490576)
+          p.write_text(json.dumps(m, indent=2) + "\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kartenmass/kartenmass-v21.pck kartenmass/manifest.json
+          test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "kartenmass/kartenmass-v21.pck kartenmass/manifest.json "
+          git commit -m "Publish approved and verified Update 21 (V101)"
+          git push origin HEAD:refs/heads/main
+          git rev-parse HEAD
+          git hash-object kartenmass/kartenmass-v21.pck
