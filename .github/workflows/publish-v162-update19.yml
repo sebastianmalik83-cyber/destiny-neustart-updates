@@ -1,0 +1,49 @@
+name: Publish exact verified V162 S25 Update 19
+on:
+  push:
+    branches:
+      - staging/v162-update19-transfer-20261211
+    paths:
+      - '.github/workflows/publish-v162-update19.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Verify bytes and atomically publish two paths only
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "sebastianmalik83-cyber/destiny-neustart-updates"
+          test "$(find transfer/v162 -name '*.b64' -type f | wc -l)" = 23
+          cat transfer/v162/*.b64 | base64 -d > "$RUNNER_TEMP/patch-0019.pck"
+          test "$(wc -c < "$RUNNER_TEMP/patch-0019.pck")" = 16077092
+          echo "39722e7fc4dc63bb7fceeae5f593440a6bbd3da9676644be12a929f90c7bbba7  $RUNNER_TEMP/patch-0019.pck" | sha256sum -c
+          test "$(git hash-object "$RUNNER_TEMP/patch-0019.pck")" = abf0858d702547e0adbe73bb489cc4d55fc2f56b
+          git fetch origin refs/heads/s25-v107-test
+          test "$(git rev-parse FETCH_HEAD)" = 5a296c016b3d91a65c031a807956c8e8c26ced2c
+          git checkout --detach FETCH_HEAD
+          test "$(git hash-object s25-v107/packs/patch-0018.pck)" = 76c79708a29ea855eba1ffdc4cf1eee84f872906
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("s25-v107/manifest.json")
+          m=json.loads(p.read_text())
+          assert m["schema"]==1 and m["min_base_version"]==107 and m["channel"]=="s25-public-v107"
+          assert m["content_version"]==18 and m["sha256"]=="9d26a9198e45935224b2ae9d207bd963a2573c9c5c288fba77438b6e6abdd73b"
+          m.update(content_version=19,package_url="https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/s25-v107-test/s25-v107/packs/patch-0019.pck",size_bytes=16077092,sha256="39722e7fc4dc63bb7fceeae5f593440a6bbd3da9676644be12a929f90c7bbba7")
+          p.write_text(json.dumps(m,separators=(",",":"))+"\n")
+          PY
+          test ! -e s25-v107/packs/patch-0019.pck
+          cp "$RUNNER_TEMP/patch-0019.pck" s25-v107/packs/
+          git add -f s25-v107/manifest.json s25-v107/packs/patch-0019.pck
+          test "$(git diff --cached --name-only)" = "$(printf 's25-v107/manifest.json\ns25-v107/packs/patch-0019.pck')"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish tested V162 S25 update 19"
+          git push origin HEAD:refs/heads/s25-v107-test
+          git rev-parse HEAD
+          git ls-tree HEAD s25-v107/packs/patch-0019.pck
