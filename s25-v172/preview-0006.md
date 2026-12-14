@@ -1,0 +1,3 @@
+# V191 – spielbares Fähigkeiten-Testdeck (Vorschau)
+
+Inhaltsversion 6, ausschließlich bestehender S25-Testkanal. 63 vorbereitete Szenarien: 51 bisherige KRF und 10 neue V6-N-Fähigkeiten. Keine vollständige 111er-Abdeckung, keine Behauptung fertiger individueller Animationen oder Produktionsfreigabe. V6 nur in isoliertem Test-Opt-in. Im Duell oben links Fähigkeiten-Test wählen, Karte ausspielen; erneute Auswahl wiederholt den Test. Regulärer Kampf wiederherstellbar. CI 49399090936: 315/315 Quelle, 316/316 eingebunden, Rollback/Spielstand-Sentinel PASS. Geräteabnahme offen. Update 5 bleibt als Rückkehrpunkt erhalten.
