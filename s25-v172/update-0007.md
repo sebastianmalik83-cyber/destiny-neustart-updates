@@ -1,0 +1,3 @@
+# V192 – Update 7
+
+Bestehende V172.1 Test-APK; kumulativ. Finale Werte von 02 (260 Kreaturen/52 Helden, V2-Wachstum +5% je Level vom Ursprung, Magier-ANG danach +10%), bisherige reguläre V57-Regeln und Zuordnungen unverändert. V6 weiterhin isoliertes Testprofil; F01–F08 nicht übernommen. Kreaturendetailansicht Layout B in Bibliothek und Duell: Originalkarte zentral, vier Fähigkeitsrahmen, vierter ab Lv15 gesperrt, Quelle/Story (nicht hinterlegte Inhalte gekennzeichnet), wirkende Effekte aus Live-Daten, tatsächliche Arena im Hintergrund. 63 Effektdeck-Szenarien erhalten. CI 49661854208 PASS, 10188 Quelle/10189 Mount, 315/316 Effektdeck, Rollback 6 und Spielstand-Sentinel PASS. Geräte-/Sichtabnahme und vollständige V6-Fähigkeitenabdeckung offen.
