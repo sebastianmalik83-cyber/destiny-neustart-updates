@@ -1,0 +1,54 @@
+name: Publish verified V221 PCK 18 to S25 test
+on:
+  push:
+    branches: [publish/v221-pck18-20261217]
+    paths: ['ci/v221-pck18-verified.json']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify payload and atomically update test channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ci/v221-pck18-verified.json "$RUNNER_TEMP/v221-pck18-verified.json"
+          git fetch origin refs/heads/s25-v172-test
+          test "$(git rev-parse FETCH_HEAD)" = 10e4a82c12174d2ed9d54361b20bac8ed973d952
+          git checkout --detach FETCH_HEAD
+          python3 - <<'PY'
+          import base64, hashlib, json, os, pathlib, urllib.request
+          proof=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'v221-pck18-verified.json').read_text())
+          assert proof['source_run']==50156116485 and proof['conclusion']=='success'
+          assert 0<proof['size']<90*1024*1024 and len(proof['sha256'])==64 and len(proof['blobs'])==(proof['size']+359999)//360000
+          data=bytearray()
+          for sha in proof['blobs']:
+              url='https://api.github.com/repos/sebastianmalik83-cyber/destiny-neustart-updates/git/blobs/'+sha
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+              with urllib.request.urlopen(req,timeout=60) as response:
+                  blob=json.load(response)
+              chunk=base64.b64decode(blob['content'])
+              assert hashlib.sha1(b'blob '+str(len(chunk)).encode()+b'\0'+chunk).hexdigest()==sha
+              data.extend(chunk)
+          digest=hashlib.sha256(data).hexdigest()
+          assert len(data)==proof['size'] and data[:4]==b'GDPC' and digest==proof['sha256']
+          root=pathlib.Path('s25-v172')
+          manifest=root/'manifest.json'
+          m=json.loads(manifest.read_text())
+          assert m['content_version']==17 and m['channel']=='s25-v172' and m['min_base_version']==172
+          assert hashlib.sha256((root/'packs/patch-0017.pck').read_bytes()).hexdigest()==m['sha256']=='f90b9a4f48ee8cc253379bb0611ae4783643361da3e0b3d941602cea6e64974d'
+          pack=root/'packs/patch-0018.pck'
+          assert not pack.exists()
+          pack.write_bytes(data)
+          m.update(content_version=18,package_url='https://raw.githubusercontent.com/sebastianmalik83-cyber/destiny-neustart-updates/s25-v172-test/s25-v172/packs/patch-0018.pck',size_bytes=len(data),sha256=digest)
+          manifest.write_text(json.dumps(m,separators=(',',':'))+'\n')
+          (root/'update-0018.md').write_text('# V221 / PCK 18 – S25-Testkanal\n\nKumulativ ab PCK 17. Detailansicht mit Fantasy-Überschriften, lesbaren Texten und goldenen Trennlinien; Layout, Werte und Funktionen unverändert. CI 50156116485 PASS, Rollback PCK 17. S25-Sichtabnahme offen.\n')
+          print('VERIFIED',len(data),digest)
+          PY
+          git add -- s25-v172/manifest.json s25-v172/packs/patch-0018.pck s25-v172/update-0018.md
+          git -c user.name="Destiny Heroes CI" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish tested V221 PCK 18 to S25 test channel"
+          git push origin HEAD:refs/heads/s25-v172-test
